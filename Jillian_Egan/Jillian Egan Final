@@ -1,0 +1,1060 @@
+class GeneticDisease:
+    def __init__(self, name, inheritance):
+        self.name = name
+        self.inheritance = inheritance
+
+        self.crosses = {
+            ("AA", "AA"): (1.0, 0.0, 0.0),   #homo_dom, hetero, homo_recessive
+            ("AA", "Aa"): (0.5, 0.5, 0.0),
+            ("AA", "aa"): (0.0, 1.0, 0.0),
+            ("Aa", "Aa"): (0.25, 0.5, 0.25),
+            ("Aa", "aa"): (0.0, 0.5, 0.5),
+            ("aa", "aa"): (0.0, 0.0, 1.0)
+        }
+        self.gender = {
+            ("XAXA", "XAY"): (0.5, 0.0, 0.0, 0.5, 0.0),        #female homo_dom, female hetero, female homo_recessive, male_dom, male_recessive 
+            ("XAXa", "XAY"): (0.25, 0.25, 0.0, 0.25, 0.25),
+            ("XaXa", "XAY"): (0.0, 0.5, 0.0, 0.0, 0.5),
+            ("XAXA", "XaY"): (0.0, 0.5, 0.0, 0.5, 0.0),
+            ("XAXa", "XaY"): (0.0, 0.25, 0.25, 0.25, 0.25),
+            ("XaXa", "XaY"): (0.0, 0.0, 0.5, 0.0, 0.5)
+        }
+    def probability_calc(self, parent1, parent2):
+        result = {"AA": 0, "Aa": 0, "aa": 0}
+        for genotype1 in parent1:   #looks at the different possibilities the cross can be to make child
+            for genotype2 in parent2:
+                probability = parent1[genotype1] * parent2[genotype2]   #calculate the chance for each possibility to occur
+                if (genotype1, genotype2) in self.crosses:     #looks up the cross in self.crosses
+                    cross = self.crosses[(genotype1, genotype2)]
+                else:
+                    cross = self.crosses[(genotype2, genotype1)]
+                result["AA"] += probability * cross[0]  #uses product rule to calculate the probability of creating the genotype 
+                result["Aa"] += probability * cross[1]
+                result["aa"] += probability * cross[2]
+        return result
+
+    def probability_calc_gender(self, parent1, parent2):
+        result = {"XAXA": 0, "XAXa": 0, "XaXa": 0, "XAY": 0, "XaY": 0}
+        for genotype1 in parent1:
+            for genotype2 in parent2:
+                probability = parent1[genotype1] * parent2[genotype2]   #calculate the chance for each possibility to occur
+                if (genotype1, genotype2) in self.gender:     #looks up the cross in self.crosses
+                    cross = self.gender[(genotype1, genotype2)]
+                else:
+                    cross = self.gender[(genotype2, genotype1)]
+                result["XAXA"] += probability * cross[0]  #uses product rule to calculate the probability of creating the genotype 
+                result["XAXa"] += probability * cross[1]
+                result["XaXa"] += probability * cross[2]
+                result["XAY"] += probability * cross[3]  
+                result["XaY"] += probability * cross[4]
+        return result
+
+    def child_probability_gender(self, person):
+        female, male = self.affected_probability_gender(person)
+
+        female_probability = female / 0.5   #there's a 50/50 chance the child is male or female
+        male_probability = male / 0.5
+        total_probability = female + male
+
+        return female_probability, male_probability, total_probability
+
+    def affected_probability(self, person):
+        if self.inheritance == "autosomal dominant":
+            return person["AA"] + person["Aa"]
+        elif self.inheritance == "autosomal recessive":
+            return person["aa"]
+
+    def affected_probability_gender(self, person):    #accounts for different probability in males and females
+        if self.inheritance == "x-linked dominant":
+            female = person["XAXA"] + person["XAXa"] 
+            male = person["XAY"] 
+        elif self.inheritance == "x-linked recessive":
+            female = person["XaXa"]
+            male = person["XaY"]
+        return female, male
+
+polydactyly = GeneticDisease("Polydactyly", "autosomal dominant")
+cf = GeneticDisease("Cystic Fibrosis", "autosomal recessive")
+rett = GeneticDisease("X-linked Rett Syndrome", "x-linked dominant")
+colorblind = GeneticDisease("Color Blindness", "x-linked recessive")
+
+paternal_grandpa = input("What's the childs grandpa's name on your dads side?")
+paternal_grandma = input("What's the childs grandma's name on your dads side?")
+dad = input("What's the father's name?")
+maternal_grandpa = input("What's the childs grandpa's name on your moms side?")
+maternal_grandma = input("What's the childs grandma's name on your moms side?")
+mom = input("What's your mothers name?")
+
+#Polydactyly
+#autosomal dominant
+#if one generation has it, the next can get it or cannot get it
+#if both parents don't have it, then it can't suddenly show up because "aa" x "aa" can't pass down an "A"
+disease = input("Which genetic condition would you like to calculate \n(type 1 for type polydactyly, 2 for cystic fibrosis, 3 for rett syndrome, and 4 for color blindness)?")
+
+if disease == "1":
+    family_affected = input(f"Who is affected? {paternal_grandpa}, {paternal_grandma}, {dad}, {maternal_grandpa}, {maternal_grandma}, or {mom}? Add a comma between each name and do not include the word and").split(",")     #makes who's affected into list
+    family_affected = [name.strip() for name in family_affected]
+    if len(family_affected) == 1:
+        if (paternal_grandpa in family_affected or 
+            paternal_grandma in family_affected or 
+            maternal_grandpa in family_affected or 
+            maternal_grandma in family_affected):
+            grandpa_poly = {"AA": 0.5, "Aa": 0.5}
+            grandma_poly = {"aa": 1.0}
+            father = polydactyly.probability_calc(grandpa_poly, grandma_poly)    #assuming that the father has the disorder
+
+            mother = {"aa": 1.0}
+            child = polydactyly.probability_calc(father, mother)   #child has father and mother alleles
+
+            print(f"The probability that the child has the disorder is {polydactyly.affected_probability(child) * 100}%")
+        elif dad in family_affected or mom in family_affected:
+            father = {"AA":0.5, "Aa":0.5}    #assuming that the father has the disorder
+            mother = {"aa": 1.0}
+            child = polydactyly.probability_calc(father, mother)
+            child_probability = polydactyly.affected_probability(child) * 100
+            female_probability = polydactyly.affected_probability(child) * 100
+            male_probability = polydactyly.affected_probability(child) * 100
+
+            print(f"The probability that the child has the disorder is {child_probability}%")
+    elif len(family_affected) == 2:
+        if ((paternal_grandpa in family_affected and dad in family_affected) or   #one grandparents and parent on one side
+            (paternal_grandma in family_affected and dad in family_affected) or 
+            (maternal_grandpa in family_affected and mom in family_affected) or 
+            (maternal_grandma in family_affected and mom in family_affected)): 
+            father = {"Aa": 1.0}   #father has to be Aa because one grandparent gives one of their aa and the other gives their A because they're affected
+            mother = {"aa": 1.0}
+            child = polydactyly.probability_calc(father, mother)
+            female_probability = polydactyly.affected_probability(child) * 100
+            male_probability = polydactyly.affected_probability(child) * 100
+            child_probability = polydactyly.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and paternal_grandma in family_affected) or   #both grandparents on one side
+              (maternal_grandpa in family_affected and maternal_grandma in family_affected)):
+                paternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+                paternal_grandmother_poly = {"AA": 0.5, "Aa": 0.5}
+                father = polydactyly.probability_calc(paternal_grandfather_poly, paternal_grandmother_poly)
+                mother = {"aa": 1.0}
+
+                child = polydactyly.probability_calc(father, mother)
+                child_probability = polydactyly.affected_probability(child) * 100
+                female_probability = polydactyly.affected_probability(child) * 100
+                male_probability = polydactyly.affected_probability(child) * 100
+                print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and mom in family_affected) or   #grandparent and parent on separate sides of family
+            (paternal_grandma in family_affected and mom in family_affected) or 
+            (maternal_grandpa in family_affected and dad in family_affected) or 
+            (maternal_grandma in family_affected and dad in family_affected)):  
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check again.")   #a parent cannot become "Aa/AA" if both grandparents were "aa"
+        elif ((paternal_grandpa in family_affected and maternal_grandpa in family_affected) or   #2 grandparents on different sides
+            (paternal_grandpa in family_affected and maternal_grandma in family_affected) or 
+            (paternal_grandma in family_affected and maternal_grandpa in family_affected) or 
+            (paternal_grandma in family_affected and maternal_grandma in family_affected)):
+            paternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+            paternal_grandmother_poly = {"aa": 1.0}
+            father = polydactyly.probability_calc(paternal_grandfather_poly, paternal_grandmother_poly)
+
+            maternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+            maternal_grandmother_poly = {"aa": 1.0}
+            mother = polydactyly.probability_calc(maternal_grandfather_poly, maternal_grandmother_poly)
+
+            child = polydactyly.probability_calc(father, mother)
+            female_probability = polydactyly.affected_probability(child) * 100
+            male_probability = polydactyly.affected_probability(child) * 100
+            child_probability = polydactyly.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+    elif len(family_affected) == 3:
+        if ((paternal_grandpa in family_affected and paternal_grandma in family_affected and dad in family_affected) or     #same side two grandparents and one parents
+            (maternal_grandpa in family_affected and maternal_grandma in family_affected and mom in family_affected)):
+            paternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+            paternal_grandmother_poly = {"AA": 0.5, "Aa": 0.5}
+            father = polydactyly.probability_calc(paternal_grandfather_poly, paternal_grandmother_poly)
+            total = father["AA"] + father["Aa"]
+            father["AA"] /= total    #accounts for father not being aa because he's affected
+            father["Aa"] /= total
+            father["aa"] = 0
+            
+            mother = {"aa": 1.0}
+            child = polydactyly.probability_calc(father, mother)
+            female_probability = polydactyly.affected_probability(child) * 100
+            male_probability = polydactyly.affected_probability(child) * 100
+            child_probability = polydactyly.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and dad in family_affected and mom in family_affected) or     #two parents and one grand parent
+              (paternal_grandma in family_affected and dad in family_affected and mom in family_affected) or
+              (maternal_grandpa in family_affected and dad in family_affected and mom in family_affected) or
+              (maternal_grandma in family_affected and dad in family_affected and mom in family_affected)):
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check again")
+        elif ((paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected) or     #three grand parents 
+              (paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandma in family_affected) or
+              (maternal_grandpa in family_affected and maternal_grandma in family_affected and paternal_grandpa in family_affected) or
+              (maternal_grandpa in family_affected and maternal_grandma in family_affected and paternal_grandma in family_affected)):
+
+            father = {"aa":1.0}
+            mother = {"aa":1.0}
+            child = polydactyly.probability_calc(father, mother)
+            child_probability = polydactyly.affected_probability(child) * 100
+            female_probability = polydactyly.affected_probability(child) * 100
+            male_probability = polydactyly.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+    elif len(family_affected) == 4:
+        if (paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandma in family_affected and maternal_grandpa in family_affected):   #all 4 grandparents
+            child = 0
+            child_probability = polydactyly.affected_probability(child) * 100
+            female_probability = polydactyly.affected_probability(child) * 100
+            male_probability = polydactyly.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and paternal_grandma in family_affected and dad in family_affected and maternal_grandpa in family_affected) or     #both grandparents and one parent on one side and one grandparent on the other side
+            (paternal_grandpa in family_affected and paternal_grandma in family_affected and dad in family_affected and maternal_grandma in family_affected) or
+            (maternal_grandpa in family_affected and maternal_grandma in family_affected and mom in family_affected and paternal_grandpa in family_affected) or  
+            (maternal_grandpa in family_affected and maternal_grandma in family_affected and mom in family_affected and paternal_grandma in family_affected)):
+
+            paternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+            paternal_grandmother_poly = {"AA": 0.5, "Aa": 0.5}
+            father = polydactyly.probability_calc(paternal_grandfather_poly, paternal_grandmother_poly)
+            total = father["AA"] + father["Aa"]
+            father["AA"] /= total    #accounts for father not being aa because he's affected
+            father["Aa"] /= total
+            father["aa"] = 0
+            
+            mother = {"aa": 1.0}
+            child = polydactyly.probability_calc(father, mother)
+            child_probability = polydactyly.affected_probability(child) * 100
+            female_probability = polydactyly.affected_probability(child) * 100
+            male_probability = polydactyly.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and dad in family_affected and maternal_grandpa in family_affected and mom in family_affected) or     #one grandparent and parent on one side and another grandparent and parents on the other side
+            (paternal_grandma in family_affected and dad in family_affected and maternal_grandpa in family_affected and mom in family_affected) or
+            (paternal_grandpa in family_affected and dad in family_affected and maternal_grandma in family_affected and mom in family_affected) or  
+            (paternal_grandma in family_affected and dad in family_affected and maternal_grandma in family_affected and mom in family_affected)):
+            paternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+            paternal_grandmother_poly = {"aa": 1.0}
+            father = polydactyly.probability_calc(paternal_grandfather_poly, paternal_grandmother_poly)
+            total = father["AA"] + father["Aa"]
+            father["AA"] /= total    #accounts for father not being aa because he's affected
+            father["Aa"] /= total
+            father["aa"] = 0
+
+            maternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+            maternal_grandmother_poly = {"aa": 1.0}
+            mother = polydactyly.probability_calc(maternal_grandfather_poly, maternal_grandmother_poly)
+            total = mother["AA"] + mother["Aa"]
+            mother["AA"] /= total    #accounts for father not being aa because he's affected
+            mother["Aa"] /= total
+            mother["aa"] = 0
+
+            child = polydactyly.probability_calc(father, mother)
+            child_probability = polydactyly.affected_probability(child) * 100
+            female_probability = polydactyly.affected_probability(child) * 100
+            male_probability = polydactyly.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+    elif len(family_affected) == 5:
+        if ((paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected and maternal_grandma in family_affected and dad in family_affected) or     #all grandparents and one parent
+            (paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected and maternal_grandma in family_affected and mom in family_affected)):
+            paternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+            paternal_grandmother_poly = {"AA": 0.5, "Aa": 0.5}
+            father = polydactyly.probability_calc(paternal_grandfather_poly, paternal_grandmother_poly)
+            total = father["AA"] + father["Aa"]
+            father["AA"] /= total    #accounts for father not being aa because he's affected
+            father["Aa"] /= total
+            father["aa"] = 0.0
+            mother = {"aa": 1.0}
+            child = polydactyly.probability_calc(father, mother)
+            female_probability = polydactyly.affected_probability(child) * 100
+            male_probability = polydactyly.affected_probability(child) * 100
+            child_probability = polydactyly.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        else:
+            paternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+            paternal_grandmother_poly = {"AA": 0.5, "Aa": 0.5}
+            father = polydactyly.probability_calc(paternal_grandfather_poly, paternal_grandmother_poly)
+            total = father["AA"] + father["Aa"]
+            father["AA"] /= total    #accounts for father not being aa because he's affected
+            father["Aa"] /= total
+            father["aa"] = 0
+
+            mother = {"Aa": 1.0}
+            child = polydactyly.probability_calc(father, mother)
+            child_probability = polydactyly.affected_probability(child) * 100
+            female_probability = polydactyly.affected_probability(child) * 100
+            male_probability = polydactyly.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+    elif len(family_affected) == 6:
+        paternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+        paternal_grandmother_poly = {"aa": 1.0}
+        father = polydactyly.probability_calc(paternal_grandfather_poly, paternal_grandmother_poly)
+        total = father["AA"] + father["Aa"]
+        father["AA"] /= total    #accounts for father not being aa because he's affected
+        father["Aa"] /= total
+        father["aa"] = 0
+
+        maternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+        maternal_grandmother_poly = {"AA": 0.5, "Aa": 0.5}
+        mother = polydactyly.probability_calc(maternal_grandfather_poly, maternal_grandmother_poly)
+        total = mother["AA"] + mother["Aa"]
+        mother["AA"] /= total    #accounts for father not being aa because he's affected
+        mother["Aa"] /= total
+        mother["aa"] = 0
+
+        child = polydactyly.probability_calc(father, mother)
+        female_probability = polydactyly.affected_probability(child) * 100
+        male_probability = polydactyly.affected_probability(child) * 100
+        child_probability = polydactyly.affected_probability(child) * 100
+        print(f"The probability that the child has the disorder is {child_probability}%")
+
+#Cystic fibrosis
+#autosomal recessive
+
+elif disease == "2":
+    family_affected = input(f"Who is affected? {paternal_grandpa}, {paternal_grandma}, {dad}, {maternal_grandpa}, {maternal_grandma}, or {mom}? Add a comma between each name and do not include the word and"").split(",")     #makes who's affected into list
+    family_affected = [name.strip() for name in family_affected]
+    if len(family_affected) == 1:
+        if (paternal_grandpa in family_affected or    #one grandparent affected
+            paternal_grandma in family_affected or 
+            maternal_grandpa in family_affected or 
+            maternal_grandma in family_affected):
+            paternal_grandfather_poly = {"AA": 0.5, "Aa": 0.5}
+            paternal_grandmother_poly = {"AA": 0.5, "Aa": 0.5}
+            father = cf.probability_calc(paternal_grandfather_poly, paternal_grandmother_poly)
+            total = father["AA"] + father["Aa"]
+            father["AA"] /= total    #accounts for father not being aa because he's not affected
+            father["Aa"] /= total
+            father["aa"] = 0
+
+            mother = {"Aa": 1.0}    
+            child = cf.probability_calc(father, mother)   #child has father and mother alleles
+            child_probability = cf.affected_probability(child) * 100
+            female_probability = cf.affected_probability(child) * 100
+            male_probability = cf.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif dad in family_affected or mom in family_affected:
+                father = {"AA":0.5, "Aa":0.5}    #assuming that the mother has the disorder
+                mother = {"aa": 1.0}
+                child = cf.probability_calc(father, mother)
+                child_probability = cf.affected_probability(child) * 100
+                female_probability = cf.affected_probability(child) * 100
+                male_probability = cf.affected_probability(child) * 100
+                print(f"The probability that the child has the disorder is {child_probability}%")
+    elif len(family_affected) == 2:
+        if ((paternal_grandpa in family_affected and dad in family_affected) or   #one grandparents and parent on one side
+            (paternal_grandma in family_affected and dad in family_affected) or 
+            (maternal_grandpa in family_affected and mom in family_affected) or 
+            (maternal_grandma in family_affected and mom in family_affected)):
+            father = {"aa": 1.0}   #no matter what grandparents are, father can only be aa
+            mother = {"Aa": 0.5, "AA": 0.5}    
+            child = cf.probability_calc(father, mother) 
+            child_probability = cf.affected_probability(child) * 100
+            female_probability = cf.affected_probability(child) * 100
+            male_probability = cf.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and paternal_grandma in family_affected) or   #both grandparents on one side
+              (maternal_grandpa in family_affected and maternal_grandma in family_affected)):
+            father = {"aa": 1.0}   #because both grandparents are "aa" and "aa" , father can only be "aa"
+            mother = {"Aa": 0.5, "AA": 0.5}    
+            child = cf.probability_calc(father, mother) 
+            child_probability = cf.affected_probability(child) * 100
+            female_probability = cf.affected_probability(child) * 100
+            male_probability = cf.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and mom in family_affected) or   #grandparent and parent on separate sides of family
+            (paternal_grandma in family_affected and mom in family_affected) or 
+            (maternal_grandpa in family_affected and dad in family_affected) or 
+            (maternal_grandma in family_affected and dad in family_affected)):
+            father = {"Aa": 1.0}    #father has the grandparent that's affected; grandparent that's affected gives "a" so the other allele needs to be "A"
+            mother = {"aa": 1.0}    
+            child = cf.probability_calc(father, mother)   #child has father and mother alleles
+            child_probability = cf.affected_probability(child) * 100
+            female_probability = cf.affected_probability(child) * 100
+            male_probability = cf.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and maternal_grandpa in family_affected) or   #2 grandparents on different sides
+            (paternal_grandpa in family_affected and maternal_grandma in family_affected) or 
+            (paternal_grandma in family_affected and maternal_grandpa in family_affected) or 
+            (paternal_grandma in family_affected and maternal_grandma in family_affected)):
+            father = {"Aa":1.0}   #both can only be "Aa" because of the affected grandparents
+            mother = {"Aa":1.0}
+
+            child = cf.probability_calc(father, mother)
+            child_probability = cf.affected_probability(child) * 100
+            female_probability = cf.affected_probability(child) * 100
+            male_probability = cf.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+    elif len(family_affected) == 3:
+        if ((paternal_grandpa in family_affected and paternal_grandma in family_affected and dad in family_affected) or     #same side two grandparents and one parents
+            (maternal_grandpa in family_affected and maternal_grandma in family_affected and mom in family_affected)):
+            father = {"AA": 0.5, "Aa":0.5}
+            mother = {"aa": 1.0}    #side that's affected
+            child = cf.probability_calc(father, mother)
+            child_probability = cf.affected_probability(child) * 100
+            female_probability = cf.affected_probability(child) * 100
+            male_probability = cf.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and dad in family_affected and mom in family_affected) or     #two parents and one grand parent
+              (paternal_grandma in family_affected and dad in family_affected and mom in family_affected) or
+              (maternal_grandpa in family_affected and dad in family_affected and mom in family_affected) or
+              (maternal_grandma in family_affected and dad in family_affected and mom in family_affected)):
+            child_probability = 100
+            female_probability = 100
+            male_probability = 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected) or     #three grand parents 
+              (paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandma in family_affected) or
+              (maternal_grandpa in family_affected and maternal_grandma in family_affected and paternal_grandpa in family_affected) or
+              (maternal_grandpa in family_affected and maternal_grandma in family_affected and paternal_grandma in family_affected)):
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, one parent must be affected. Check again.")
+    elif len(family_affected) == 4:
+        if (paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandma in family_affected and maternal_grandpa in family_affected):   #all 4 grandparents
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, one parent must be affected. Check again.")
+        elif ((paternal_grandpa in family_affected and paternal_grandma in family_affected and dad in family_affected and maternal_grandpa in family_affected) or     #both grandparents and one parent on one side and one grandparent on the other side
+            (paternal_grandpa in family_affected and paternal_grandma in family_affected and dad in family_affected and maternal_grandma in family_affected) or
+            (maternal_grandpa in family_affected and maternal_grandma in family_affected and mom in family_affected and paternal_grandpa in family_affected) or  
+            (maternal_grandpa in family_affected and maternal_grandma in family_affected and mom in family_affected and paternal_grandma in family_affected)):
+            father = {"Aa":1.0}   # one grandparent affected
+            mother = {"aa": 1.0}  # grandparents and one parent on one side
+            child = cf.probability_calc(father, mother)
+            child_probability = cf.affected_probability(child) * 100
+            female_probability = cf.affected_probability(child) * 100
+            male_probability = cf.affected_probability(child) * 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+        elif ((paternal_grandpa in family_affected and dad in family_affected and maternal_grandpa in family_affected and mom in family_affected) or     #one grandparent and parent on one side and another grandparent and parents on the other side
+            (paternal_grandma in family_affected and dad in family_affected and maternal_grandpa in family_affected and mom in family_affected) or
+            (paternal_grandpa in family_affected and dad in family_affected and maternal_grandma in family_affected and mom in family_affected) or  
+            (paternal_grandma in family_affected and dad in family_affected and maternal_grandma in family_affected and mom in family_affected)):
+            child_probability = 100
+            female_probability = 100
+            male_probability = 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+    elif len(family_affected) == 5:
+        if ((paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected and maternal_grandma in family_affected and dad in family_affected) or   #all grandparents and one parent
+            (paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected and maternal_grandma in family_affected and mom in family_affected)):
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check again")
+        else:
+            child_probability = 100
+            female_probability = 100
+            male_probability = 100
+            print(f"The probability that the child has the disorder is {child_probability}%")
+    elif len(family_affected) == 6:
+        child_probability = 100
+        female_probability = 100
+        male_probability = 100
+        print(f"The probability that the child has the disorder is {child_probability}%")
+        
+
+#Rett syndrome
+#x-linked dominant
+elif disease == "3":
+    family_affected = input(f"Who is affected? {paternal_grandpa}, {paternal_grandma}, {dad}, {maternal_grandpa}, {maternal_grandma}, or {mom}? Add a comma between each name and do not include the word and"").split(",")     #makes who's affected into list
+    family_affected = [name.strip() for name in family_affected]
+    if len(family_affected) == 1:
+        if (paternal_grandpa in family_affected or    #one grandparent affected
+            paternal_grandma in family_affected or 
+            maternal_grandpa in family_affected or 
+            maternal_grandma in family_affected):
+
+            mother = {"XaXa": 1.0}    #since none of the parents are affected, they both have to have recessive alleles
+            father = {"XaY": 1.0}
+            child = rett.probability_calc_gender(mother, father)
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif dad in family_affected:   #if dad is affected
+            mother = {"XaXa": 1.0}
+            father = {"XAY": 1.0}
+            child = rett.probability_calc_gender(mother, father)
+            child_probability = total * 100
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif mom in family_affected:   #if mother if affected
+            mother = {"XAXA": 0.5, "XAXa": 0.5}
+            father = {"XaY": 1.0}
+            child = rett.probability_calc_gender(mother, father)
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")  
+    elif len(family_affected) == 2:
+        if ((paternal_grandpa in family_affected and paternal_grandma in family_affected) or   #both grandparents on one side
+            (maternal_grandpa in family_affected and maternal_grandma in family_affected) or
+            (paternal_grandpa in family_affected and maternal_grandpa in family_affected) or   #2 grandparents on different sides
+            (paternal_grandpa in family_affected and maternal_grandma in family_affected) or 
+            (paternal_grandma in family_affected and maternal_grandpa in family_affected) or 
+            (paternal_grandma in family_affected and maternal_grandma in family_affected)):
+
+            mother = {"XaXa": 1.0}    #since none of the parents are affected, they both have to have recessive alleles
+            father = {"XaY": 1.0}
+            child = rett.probability_calc_gender(mother, father)
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((dad in family_affected and paternal_grandma in family_affected) or   #dad and paternal grandparents affected
+              (dad in family_affected and paternal_grandpa in family_affected)):
+            mother = {"XaXa": 1.0}   #mom isn't affected
+            father = {"XAY": 1.0}    #dad is affected but paternal grandparents don't matter in probability
+            child = rett.probability_calc_gender(mother, father)
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((mom in family_affected and maternal_grandma in family_affected) or   #mom and maternal grandparents affected
+              (mom in family_affected and maternal_grandpa in family_affected)):
+            mother = {"XAXa": 1.0}   #mom has to be XAXa no matter which grandparents is affected
+            father = {"XaY": 1.0}    #dad is not affected
+            child = rett.probability_calc_gender(mother, father)
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((dad in family_affected and maternal_grandpa in family_affected) or #dad had to get dominant allele from grandparent so it's not possible to have him and not his parents affected
+            (dad in family_affected and maternal_grandma in family_affected) or
+            (mom in family_affected and paternal_grandma in family_affected) or   #mom had to get dominant allele from grandparent so it's not possible to have her and not her parents affected
+            (mom in family_affected and paternal_grandpa in family_affected)):
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check again")
+    elif len(family_affected) == 3:
+        if (dad in family_affected and paternal_grandpa in family_affected and paternal_grandma in family_affected):
+            mother = {"XaXa": 1.0}   #mom not affected
+            father = {"XAY": 1.0}    #dad has to be XAY
+            child = rett.probability_calc_gender(mother, father)
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif (mom in family_affected and maternal_grandpa in family_affected and maternal_grandma in family_affected):
+            maternal_grandfather = {"XAY": 1.0}
+            maternal_grandmother = {"XAXA": 0.5, "XAXa": 0.5}
+            mother = rett.probability_calc_gender(maternal_grandfather, maternal_grandmother)
+            mother_total = mother["XAXa"] + mother["XAXA"]
+            mother["XAXA"] /= mother_total    #accounts for mother not being XaXa
+            mother["XAXa"] /= mother_total
+            mother["XaXa"] = 0
+            mother["XaY"] = 0
+            mother["XAY"] = 0
+
+            father = {"XaY": 1.0}    
+            child = rett.probability_calc_gender(mother, father) 
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((mom in family_affected and dad in family_affected and maternal_grandma in family_affected) or
+              (mom in family_affected and dad in family_affected and maternal_grandpa in family_affected) or
+              (mom in family_affected and dad in family_affected and paternal_grandpa in family_affected) or
+              (mom in family_affected and dad in family_affected and paternal_grandma in family_affected) or
+              (dad in family_affected and paternal_grandpa in family_affected and maternal_grandpa in family_affected) or
+              (dad in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected)):
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check again.")
+        elif (dad in family_affected and paternal_grandpa in family_affected and maternal_grandma in family_affected):
+            father = {"XAY": 1.0}
+
+            mother = {"XaXa": 1.0}    
+            child = rett.probability_calc_gender(mother, father) 
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif (dad in family_affected and paternal_grandma in family_affected and maternal_grandma in family_affected):
+            paternal_grandfather = {"XaY": 1.0}
+            paternal_grandmother = {"XAXA": 0.5, "XAXa": 0.5}
+            father = rett.probability_calc_gender(maternal_grandfather, maternal_grandmother)
+            mother_total = mother["XAXa"] + mother["XAXA"]
+            father = {"XAY":1.0}
+
+            mother = {"XaXa": 1.0}    
+            child = rett.probability_calc_gender(mother, father) 
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((mom in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected) or 
+              (mom in family_affected and paternal_grandpa in family_affected and maternal_grandma in family_affected) or
+              (mom in family_affected and paternal_grandma in family_affected and maternal_grandma in family_affected) or
+              (mom in family_affected and paternal_grandpa in family_affected and maternal_grandpa in family_affected)):
+            mother = {"XAXa": 1.0}
+            father = {"XaY": 1.0}    
+            child = rett.probability_calc_gender(mother, father)
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")     
+    elif len(family_affected) == 4:
+        if ((mom in family_affected and dad in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected) or
+            (mom in family_affected and dad in family_affected and paternal_grandma in family_affected and maternal_grandma in family_affected)):
+            mother = {"XAXa": 1.0}
+            father = {"XAY": 1.0}    
+            child = rett.probability_calc_gender(mother, father)
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((maternal_grandma in family_affected and maternal_grandpa in family_affected and mom in family_affected and paternal_grandpa in family_affected) or 
+             (maternal_grandma in family_affected and maternal_grandpa in family_affected and mom in family_affected and paternal_grandma in family_affected)):
+            maternal_grandfather = {"XAY": 1.0}
+            maternal_grandmother = {"XAXA": 0.5, "XAXa": 0.5}
+            mother = rett.probability_calc_gender(maternal_grandmother, maternal_grandfather)
+            mother_total = mother["XAXA"] + mother["XAXa"]
+            mother["XAXA"] /= mother_total    #accounts for mother not being XaXa
+            mother["XAXa"] /= mother_total
+            mother["XaXa"] = 0
+            mother["XaY"] = 0
+            mother["XAY"] = 0
+
+            father = {"XaY": 1.0}    
+            child = rett.probability_calc_gender(mother, father) 
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif paternal_grandma in family_affected and paternal_grandpa in family_affected and dad in family_affected and maternal_grandma in family_affected:
+            mother = {"XaXa": 1.0}
+            father = {"XAY": 1.0}    
+            child = rett.probability_calc_gender(mother, father)
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        else:
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check again")
+    elif len(family_affected) == 5:
+        if ((maternal_grandpa in family_affected and mom in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected and dad in family_affected) or 
+            (maternal_grandma in family_affected and mom in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected and dad in family_affected)):
+            mother = {"XAXa": 1.0}
+            father = {"XAY": 1.0}    
+            child = rett.probability_calc_gender(mother, father)
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif (maternal_grandma in family_affected and maternal_grandpa in family_affected and mom in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected):
+            maternal_grandfather = {"XAY": 1.0}
+            maternal_grandmother = {"XAXA": 0.5, "XAXa": 0.5}
+            mother = rett.probability_calc_gender(maternal_grandfather, maternal_grandmother)
+            mother_total = mother["XAXa"] + mother["XAXA"]
+            mother["XAXA"] /= mother_total    #accounts for mother not being XaXa
+            mother["XAXa"] /= mother_total
+            mother["XaXa"] = 0
+            mother["XaY"] = 0
+            mother["XAY"] = 0
+            father = {"XaY": 1.0}    
+            child = rett.probability_calc_gender(mother, father) 
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif (maternal_grandma in family_affected and maternal_grandpa in family_affected and mom in family_affected and paternal_grandma in family_affected and dad in family_affected):
+            maternal_grandfather = {"XAY": 1.0}
+            maternal_grandmother = {"XAXA": 0.5, "XAXa": 0.5}
+            mother = rett.probability_calc_gender(maternal_grandfather, maternal_grandmother)
+            mother_total = mother["XAXa"] + mother["XAXA"]
+            mother["XAXA"] /= mother_total    #accounts for mother not being XaXa
+            mother["XAXa"] /= mother_total
+            mother["XaXa"] = 0
+            mother["XaY"] = 0
+            mother["XAY"] = 0
+            father = {"XAY": 1.0}    
+            child = rett.probability_calc_gender(mother, father) 
+            female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        else:
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check again")
+    elif len(family_affected) == 6:
+        maternal_grandfather = {"XAY": 1.0}
+        maternal_grandmother = {"XAXA": 0.5, "XAXa": 0.5}
+        mother = rett.probability_calc_gender(maternal_grandfather, maternal_grandmother)
+        mother_total = mother["XAXa"] + mother["XAXA"]
+        mother["XAXA"] /= mother_total    #accounts for mother not being XaXa
+        mother["XAXa"] /= mother_total
+        mother["XaXa"] = 0
+        mother["XaY"] = 0
+        mother["XAY"] = 0
+        father = {"XAY": 1.0}    
+        child = rett.probability_calc_gender(mother, father) 
+        female, male, total = rett.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+        child_probability = total * 100
+        female_probability = female * 100
+        male_probability = male * 100
+        print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+
+#color blindness
+#x-linked recessive
+elif disease == "4":
+    family_affected = input(f"Who is affected? {paternal_grandpa}, {paternal_grandma}, {dad}, {maternal_grandpa}, {maternal_grandma}, or {mom}? Add a comma between each name and do not include the word and").split(",")     #makes who's affected into list
+    family_affected = [name.strip() for name in family_affected]
+    if len(family_affected) == 1:
+        if ((maternal_grandpa in family_affected) or
+           (paternal_grandpa in family_affected)):
+            maternal_grandfather = {"XaY": 1.0}
+            maternal_grandmother = {"XAXA": 0.5, "XAXa": 0.5}
+            mother = colorblind.probability_calc_gender(maternal_grandfather, maternal_grandmother)
+            mother_total = mother["XAXa"] + mother["XAXA"]
+            mother["XAXA"] /= mother_total    #accounts for mother not being XaXa
+            mother["XAXa"] /= mother_total
+            mother["XaXa"] = 0
+            mother["XaY"] = 0
+            mother["XAY"] = 0
+            father = {"XAY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father) 
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif (maternal_grandma in family_affected):
+            mother = {"XAXa": 1.0}
+            father = {"XAY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif paternal_grandma in family_affected:
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check again")
+        elif mom in family_affected:
+            mother = {"XaXa": 1.0}
+            father = {"XAY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif dad in family_affected:
+            mother = {"XAXa": 0.5, "XAXA": 0.5}
+            father = {"XaY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")      
+    elif len(family_affected) == 2:
+        if mom in family_affected and dad in family_affected:
+            mother = {"XaXa": 1.0}
+            father = {"XaY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((maternal_grandma in family_affected and maternal_grandpa in family_affected) or
+             (paternal_grandma in family_affected and paternal_grandpa in family_affected) or
+             (mom in family_affected and maternal_grandma in family_affected) or
+             (mom in family_affected and maternal_grandpa in family_affected) or
+             (dad in family_affected and paternal_grandpa in family_affected) or
+             (mom in family_affected and paternal_grandma in family_affected) or
+             (maternal_grandma in family_affected and paternal_grandma in family_affected) or
+             (maternal_grandma in family_affected and paternal_grandpa in family_affected)):
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check, again")
+        elif ((dad in family_affected and paternal_grandma in family_affected) or
+              (dad in family_affected and maternal_grandma in family_affected)):
+            mother = {"XAXa": 0.5, "XAXA": 0.5}
+            father = {"XaY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif mom in family_affected and paternal_grandpa in family_affected:
+            mother = {"XaXa": 1.0}
+            father = {"XAY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif dad in family_affected and maternal_grandpa in family_affected:
+            mother = {"XAXa": 1.0}
+            father = {"XaY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((maternal_grandma in family_affected and paternal_grandpa in family_affected) or
+              (maternal_grandpa in family_affected and paternal_grandpa in family_affected) or
+              (maternal_grandpa in family_affected and paternal_grandpa in family_affected)):
+            mother = {"XAXa": 1.0}
+            father = {"XAY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+    elif len(family_affected) == 3:
+        if ((mom in family_affected and maternal_grandma in family_affected and maternal_grandpa in family_affected) or
+            (mom in family_affected and maternal_grandpa in family_affected and paternal_grandpa in family_affected)):
+            mother = {"XaXa": 1.0}
+            father = {"XAY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif (dad in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected):
+            maternal_grandfather = {"XaY": 1.0}
+            maternal_grandmother = {"XAXA": 0.5, "XAXa": 0.5}
+            mother = colorblind.probability_calc_gender(maternal_grandfather, maternal_grandmother)
+            mother_total = mother["XAXa"] + mother["XAXA"]
+            mother["XAXA"] /= mother_total    #accounts for mother not being XaXa
+            mother["XAXa"] /= mother_total
+            mother["XaXa"] = 0
+            mother["XaY"] = 0
+            mother["XAY"] = 0
+            father = {"XaY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father) 
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((mom in family_affected and maternal_grandma in family_affected and paternal_grandpa in family_affected) or
+              (mom in family_affected and maternal_grandma in family_affected and paternal_grandma in family_affected) or
+             (mom in family_affected and maternal_grandpa in family_affected and paternal_grandma in family_affected) or
+             (mom in family_affected and dad in family_affected and maternal_grandma in family_affected) or
+            (mom in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected) or
+            (dad in family_affected and maternal_grandma in family_affected and maternal_grandpa in family_affected) or
+            (maternal_grandma in family_affected and maternal_grandpa in family_affected and paternal_grandpa in family_affected) or
+            (maternal_grandma in family_affected and maternal_grandpa in family_affected and paternal_grandma in family_affected) or
+            (paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandma in family_affected) or
+            (paternal_grandpa in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected)):
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check again")
+        elif ((dad in family_affected and paternal_grandma in family_affected and maternal_grandma in family_affected) or
+              (dad in family_affected and paternal_grandma in family_affected and maternal_grandpa in family_affected) or
+              (dad in family_affected and paternal_grandpa in family_affected and maternal_grandma in family_affected) or
+              (dad in family_affected and paternal_grandpa in family_affected and maternal_grandpa in family_affected)):
+            mother = {"XAXa": 1.0}
+            father = {"XaY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((mom in family_affected and dad in family_affected and maternal_grandpa in family_affected) or
+            (mom in family_affected and dad in family_affected and paternal_grandma in family_affected) or
+            (mom in family_affected and dad in family_affected and paternal_grandpa in family_affected)):
+            mother = {"XaXa": 1.0}
+            father = {"XaY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+    elif len(family_affected) == 4:
+        if ((mom in family_affected and maternal_grandma in family_affected and maternal_grandpa in family_affected and paternal_grandma in family_affected) or
+            (dad in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected and mom in family_affected) or
+           (maternal_grandma in family_affected and maternal_grandpa in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected) or
+           (maternal_grandma in family_affected and maternal_grandpa in family_affected and paternal_grandma in family_affected and dad in family_affected) or
+           (maternal_grandma in family_affected and maternal_grandpa in family_affected and paternal_grandma in family_affected and mom in family_affected) or
+           (maternal_grandma in family_affected and maternal_grandpa in family_affected and dad in family_affected and paternal_grandpa in family_affected) or
+           (maternal_grandma in family_affected and maternal_grandpa in family_affected and mom in family_affected and paternal_grandpa in family_affected) or
+           (maternal_grandma in family_affected and dad in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected) or 
+           (maternal_grandma in family_affected and mom in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected) or
+           (dad in family_affected and maternal_grandpa in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected) or
+           (mom in family_affected and maternal_grandpa in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected)):
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, checl again")
+        elif (mom in family_affected and maternal_grandma in family_affected and maternal_grandpa in family_affected and paternal_grandpa in family_affected):
+            mother = {"XaXa": 1.0}
+            father = {"XAY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif (mom in family_affected and maternal_grandma in family_affected and maternal_grandpa in family_affected and dad in family_affected):
+            mother = {"XaXa": 1.0}
+            father = {"XaY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((dad in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected and maternal_grandma in family_affected) or
+              (dad in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected and maternal_grandpa in family_affected) or
+             (dad in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected and maternal_grandpa in family_affected)):
+            mother = {"XAXa": 1.0}
+            father = {"XaY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+    elif len(family_affected) == 5:
+        if ((mom in family_affected and maternal_grandma in family_affected and maternal_grandpa in family_affected and dad in family_affected and paternal_grandma in family_affected) or
+            (mom in family_affected and maternal_grandma in family_affected and maternal_grandpa in family_affected and dad in family_affected and paternal_grandpa in family_affected) or
+            (mom in family_affected and maternal_grandpa in family_affected and dad in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected)):
+            mother = {"XaXa": 1.0}
+            father = {"XaY": 1.0}    
+            child = colorblind.probability_calc_gender(mother, father)
+            female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+            child_probability = total * 100
+            female_probability = female * 100
+            male_probability = male * 100
+            print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+        elif ((mom in family_affected and maternal_grandma in family_affected and maternal_grandpa in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected) or
+             (mom in family_affected and maternal_grandma in family_affected and dad in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected) or
+              (maternal_grandma in family_affected and maternal_grandpa in family_affected and dad in family_affected and paternal_grandma in family_affected and paternal_grandpa in family_affected)):
+            child_probability = 0
+            female_probability = 0
+            male_probability = 0
+            print("Not possible, check again")
+    elif len(family_affected) == 6:
+        mother = {"XaXa": 1.0}
+        father = {"XaY": 1.0}    
+        child = colorblind.probability_calc_gender(mother, father)
+        female, male, total = colorblind.child_probability_gender(child)   #calculates the probability for females, males, and the total probability
+        child_probability = total * 100
+        female_probability = female * 100
+        male_probability = male * 100
+        print(f"The probability that a female child is affected is {female * 100}%. The probability that a male child is affected is {male * 100}%. The overall probability that a child is affected is {total * 100}%.")
+else:
+    child_probability = 0
+    female_probability = 0
+    male_probability = 0
+    print("Not found, please type a number 1-4 depending on what disorder you want.")
+
+
+import matplotlib.pyplot as plt
+
+def create_pedigree(family_affected, child_probability, female_probability, male_probability):
+    fig, ax = plt.subplots(figsize=(10, 6))
+
+    people = {
+        paternal_grandpa: (1, 4, "male"),
+        paternal_grandma: (3, 4, "female"),
+        dad: (2, 2.5, "male"),
+        maternal_grandpa: (5, 4, "male"),
+        maternal_grandma: (7, 4, "female"),
+        mom: (6, 2.5, "female"),
+        "Child": (4, 0.5, "unknown")
+    }
+            
+    ax.plot([1, 3], [4.4, 4.4], color="black")
+    ax.plot([1, 1], [4.15, 4.4], color="black")
+    ax.plot([3, 3], [4.15, 4.4], color="black")
+
+    ax.plot([2, 2], [4.4, 2.8], color="black")
+
+    ax.plot([5, 5], [4.15, 4.4], color="black")
+    ax.plot([7, 7], [4.15, 4.4], color="black")
+    ax.plot([5, 7], [4.4, 4.4], color="black")
+
+    ax.plot([6, 6], [4.4, 2.8], color="black")
+    
+    ax.plot([2, 2], [2.7, 2.9], color="black")
+    ax.plot([6, 6], [2.7, 2.9], color="black")
+    ax.plot([2, 6], [2.9, 2.9], color="black")
+    ax.plot([4, 4], [2.9, 0.75], color="black")
+
+
+
+    for name, (x, y, gender) in people.items():
+        if gender == "male":
+            marker = "s"
+        elif gender == "female":
+            marker = "o"
+        else:
+            marker = "D"
+
+        if name == "Child":
+            color = "black" if child_probability >= 50 else "white"
+        elif name in family_affected:
+            color="black"
+        else:
+            color = "white"
+        
+        ax.scatter(x, y, s=300, marker = marker,
+                       facecolors=color, edgecolors="black")
+
+        if name == "Child":
+            ax.text(x, y - 1, f"Child\nTotal: {child_probability:.1f}%\nFemale: {female_probability:.1f}%\nMale: {male_probability:.1f}%", ha="center")
+        else:
+            ax. text(x, y -0.35, name, ha="center")
+
+    if disease == "1":
+        disorder = "Polydactyly"
+    elif disease == "2":
+        disorder = "Cystic Fibrosis"
+    elif disease == "3":
+        disorder = "Rett Syndrome"
+    elif disease == "4":
+        disorder = "Color Blindness"
+
+    ax.set_title(f"{disorder} Inheritance Pedigree")
+    ax.set_xlim(0, 8)
+    ax.set_ylim(0, 5)
+    ax.axis("off")
+
+    plt.show()
+
+if disease in ["1", "2", "3", "4"]:
+    create_pedigree(family_affected, child_probability, female_probability, male_probability)
